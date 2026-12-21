@@ -1,0 +1,18 @@
+import {S, api, html, page, on, rs, setState, render, toast, raw, confirmBox, $$} from '../core.js';
+import {icon} from '../art.js';
+const save = async b => { setState(await api('prefs', b)); };
+on('pset', async (el, d) => { await save({[d.k]: d.k === 'budget' ? +d.v : d.v}); $$(`[data-act=pset][data-k=${d.k}]`).forEach(b => b.setAttribute('aria-pressed', String(b === el))); toast('Saved'); });
+on('ptog', async (el, d) => { const p = S.state.user.prefs[d.k], x = p.includes(d.v) ? p.filter(v => v !== d.v) : [...p, d.v]; await save({[d.k]: x}); el.setAttribute('aria-pressed', String(x.includes(d.v))); toast('Saved'); });
+on('pbud', async el => { document.getElementById('budv').textContent = rs(+el.value); await save({budget: +el.value}); toast('Saved'); });
+on('ppers', async el => { await save({personalise: el.checked}); toast(el.checked ? 'Suggestions use your orders again' : 'Suggestions no longer use your orders'); });
+on('pname', async el => { await save({name: el.value}); toast('Saved'); });
+on('pclear', async () => { if (await confirmBox({title: 'Clear sample history?', text: 'This removes the sample orders and your searches. Suggestions will start from your saved tastes only.', yes: 'Clear history'})) { await save({clear_history: true}); toast('History cleared'); render(true); } });
+page(/^#\/account$/, async () => {
+  const u = S.state.user, p = u.prefs, one = (k, xs) => html`<div class="row wrapx" style="gap:8px">${xs.map(([v, t]) => html`<button class="chip" data-act="pset" data-k="${k}" data-v="${v}" aria-pressed="${p[k] === v ? 'true' : 'false'}">${t}</button>`)}</div>`, many = (k, xs) => html`<div class="row wrapx" style="gap:8px">${xs.map(([v, t]) => html`<button class="chip" data-act="ptog" data-k="${k}" data-v="${v}" aria-pressed="${p[k].includes(v) ? 'true' : 'false'}">${t}</button>`)}</div>`;
+  return {title: 'Account', body: html`<div class="wrap narrow"><h1>Your account</h1><div class="row wrapx" style="margin:16px 0 24px;gap:10px">${[['orders', 'clock', 'Orders'], ['pass', 'pass', 'Meal Pass'], ['nutrition', 'leaf', 'Nutrition'], ['connect', 'spark', 'AI Connect'], ['groups', 'group', 'Groups']].map(([h, i, t]) => html`<a class="chip" href="#/${h}">${icon(i, 18)} ${t}</a>`)}</div>
+    <div class="stack l"><label class="field" style="max-width:380px">Name<input class="in" value="${u.name}" maxlength="30" data-change="pname"></label><div class="stack"><h2>What do you eat?</h2>${one('diet', [['veg', 'Vegetarian'], ['egg', 'Veg and egg'], ['any', 'Everything']])}</div>
+    <div class="stack"><h2>Your usual budget per meal</h2><label class="field" style="max-width:420px"><span><b id="budv">${rs(p.budget)}</b> with delivery and taxes</span><input type="range" min="80" max="500" step="10" value="${p.budget}" data-change="pbud"></label></div>
+    <div class="stack"><h2>Nutrition goal</h2>${one('goal', [['none', 'No goal'], ['protein', 'More protein'], ['lowcal', 'Fewer calories'], ['balanced', 'Balanced']])}</div>
+    <div class="stack"><h2>Cuisines you like</h2>${many('cuisines', S.state.cuisines.map(c => [c, c]))}</div><div class="stack"><h2>When do you usually order?</h2>${many('order_times', [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['snack', 'Snack time'], ['dinner', 'Dinner']])}</div>
+    <div class="panel stack"><h2>Personalisation</h2><label class="sw"><input type="checkbox" role="switch" data-change="ppers" ${raw(p.personalise ? 'checked' : '')}><span><b>Use my orders and searches for suggestions</b><br><span class="muted small">When this is off, suggestions rely only on the choices above.</span></span></label><button class="link" data-act="pclear" style="justify-self:start">Clear sample history</button></div></div></div>`};
+});
